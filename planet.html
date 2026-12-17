@@ -2,10 +2,10 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f7f5ff;font:16px/1.5 Arial;background:#070912}main{display:grid;grid-template-columns:56% 44%;align-items:center;height:100vh;background:radial-gradient(ellipse at 30% 50%,#1c1738,transparent 58%)}canvas{width:100%;height:100%;min-height:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}aside{padding:18px 9% 18px 4%;min-width:0}small,time,output{font:14px monospace;color:#c4a4ff}h2{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em;margin:10px 0}p{color:#c1bbd3;margin:10px 0}button{background:#19162c;border:1px solid #554174;border-radius:10px;color:white;font:inherit;cursor:pointer;padding:9px 13px}button:hover,button[aria-pressed=true]{background:#53348b}button:disabled{opacity:.55;cursor:default}nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}output{display:block;min-height:38px}a{color:#afa1ca;font-size:12px}time{color:#ffcf91}#note{font-size:14px}
 @media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:min(95vw,380px) auto;height:auto;background:radial-gradient(circle at 50% 24%,#211943,transparent 50%)}aside{padding:10px 6%}h2{margin:4px 0}button{font-size:14px}nav{margin:10px 0}}
-#tip{position:fixed;z-index:3;pointer-events:none;background:#17102d;max-height:40vh;overflow:auto;border:1px solid #ca94ff;padding:5px 10px;border-radius:8px;max-width:90vw;overflow-wrap:anywhere}input{width:100%;padding:10px;border:1px solid #69508c;border-radius:8px;background:#100e20;color:white;font:inherit}#publish{background:#9454ec}button:disabled{opacity:.45}aside{padding-block:8px}aside p{font-size:15px}#note{font-size:13px}nav{margin:9px 0}h2{font-size:30px;margin:3px 0}</style>
-<div id="tip" hidden></div><main><canvas tabindex="0" aria-label="Глобус. Стрелки вращают, Enter ставит флажок в центре."></canvas><aside><small>WXG　 /　 ОРБИТА</small>
+#tip{position:fixed;z-index:3;pointer-events:none;background:#17102d;max-height:40vh;overflow:auto;border:1px solid #ca94ff;padding:5px 10px;border-radius:8px;max-width:90vw;overflow-wrap:anywhere}input{width:100%;padding:10px;border:1px solid #69508c;border-radius:8px;background:#100e20;color:white;font:inherit}#publish{background:#9454ec}button:disabled{opacity:.45}aside{padding-block:8px}aside p{font-size:15px}#note{font-size:13px}nav{margin:9px 0}h2{font-size:30px;margin:3px 0}main{position:relative}.zoom{position:absolute;left:12px;top:12px;display:flex;gap:4px}.zoom button{padding:5px 10px;font-size:15px;background:#16132bea}.zoom button:hover{background:#53348b}#scale{min-width:62px}#tip{z-index:5}</style>
+<div id="tip" hidden></div><main><canvas tabindex="0" aria-label="Глобус. Стрелки вращают, Enter ставит флажок в центре."></canvas><div class="zoom"><button id="minus" aria-label="Отдалить">−</button><button id="scale" title="Сбросить масштаб" aria-label="Сбросить масштаб">1×</button><button id="plus" aria-label="Приблизить">+</button></div><aside><small>WXG　 /　 ОРБИТА</small>
 <h2>Общая планета</h2><time></time>
-<p>Наведи курсор на флажок или коснись его, чтобы увидеть позывной. Для своей метки выбери точку на Земле.</p>
+<p>Приближай карту колёсиком. Наведи курсор на флажок или коснись его, чтобы увидеть позывной.</p>
 <label>Позывной<input id="alias" maxlength="24" autocomplete="off" placeholder="Например, Echo_07"></label>
 <p id="note">Позывной и точка видны всем. Выбери условное место. Один флажок на браузер. Позывные без проверки.</p>
 <nav><button id="publish" disabled>Опубликовать</button><button id="spin">Пауза</button><button id="undo" disabled>Убрать свой</button></nav>
@@ -18,7 +18,7 @@ const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),out=$('o
 async function init(){
  const map=window.wxgMap
  const land=topojson.feature(map,map.objects.countries),proj=d3.geoOrthographic().clipAngle(90).precision(.5),path=d3.geoPath(proj,g)
- let w,h,r,X,Y,lon=103,lat=30,drag,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,sun=[0,0],twilight=[],flags=[],last=0,frame,seed=52
+ let zoom=1,w,h,r,X,Y,lon=103,lat=30,drag,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,sun=[0,0],twilight=[],flags=[],last=0,frame,seed=52
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647),stars=Array.from({length:220},()=>[rnd(),rnd(),rnd()]),key='wxg.pin.owner.v2'
  const api='https://wxg-flags.worldxgods.workers.dev',tip=$('#tip'),alias=$('#alias')
  let token='',mine='',pending=null,busy=false,reading=false,seq=0,online=false
@@ -31,7 +31,7 @@ async function init(){
  
  const cities=[[37.6,55.75],[30,60],[49,56],[60,57],[83,55],[131.9,43],[139.7,35.7],[135.5,34.7],[127,37.5],[116.4,39.9],[121.5,31.2],[114,23],[104,31],[114,30],[118,32],[121,25],[106,29],[108,34],[117,39],[105,21],[100,14],[121,14],[106,-6],[103,1],[106,11],[77,29],[73,19],[88,22],[80,13],[77,13],[67,25],[90,24],[74,31],[55,25],[51,36],[44,33],[31,30],[29,41],[30,50],[21,52],[13,52],[2,49],[0,51],[-2,53],[5,52],[9,45],[12,42],[-4,40],[2,41],[23,38],[18,59],[16,48],[4,6],[36,-1],[28,-26],[18,-34],[151,-34],[145,-38],[115,-32],[174,-37],[-74,41],[-77,39],[-71,42],[-79,44],[-87,42],[-84,34],[-80,26],[-95,30],[-97,33],[-118,34],[-122,38],[-122,48],[-99,19],[-74,5],[-77,-12],[-46,-23],[-43,-23],[-58,-35],[-70,-33]]
  const dots=cities.flatMap(([a,b],i)=>Array.from({length:36},()=>{let t=rnd()*6.28,d=rnd()**2*3;return [[a+Math.cos(t)*d/Math.cos(b*Math.PI/180),b+Math.sin(t)*d],rnd(),i]}))
- function resize(){tip.hidden=true;w=c.clientWidth;h=c.clientHeight;let k=Math.min(devicePixelRatio,2);c.width=w*k;c.height=h*k;g.setTransform(k,0,0,k,0,0);X=w/2;Y=h/2;r=Math.min(w,h)*.432;proj.translate([X,Y]).scale(r);draw()}
+ function resize(){tip.hidden=true;w=c.clientWidth;h=c.clientHeight;let k=Math.min(devicePixelRatio,2);c.width=w*k;c.height=h*k;g.setTransform(k,0,0,k,0,0);X=w/2;Y=h/2;r=Math.min(w,h)*.432*zoom;proj.translate([X,Y]).scale(r);draw()}
  const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
  function solarPosition(date){
   const rad=Math.PI/180,n=date.getTime()/86400000-10957.5
@@ -124,12 +124,36 @@ async function init(){
  c.onpointerleave=e=>{if(e.pointerType==='mouse')tip.hidden=true}
  function loop(t){if(tip.hidden&&t-last>40){lon+=Math.min(t-last,80)*.003;last=t;draw()}if(auto)frame=requestAnimationFrame(loop)}
  function spin(v){auto=v;cancelAnimationFrame(frame);$('#spin').textContent=v?'Пауза':'Вращать';if(v)frame=requestAnimationFrame(loop)}
+ function magnify(target,x=w/2,y=h/2){
+  const next=Math.max(1,Math.min(8,target))
+  if(next===zoom)return
+  spin(false);tip.hidden=true
+  const factor=next/zoom,dx=x+(X-x)*factor-w/2,dy=y+(Y-y)*factor-h/2
+  r=Math.min(w,h)*.432*next
+  const limit=r*(1-1/next),ratio=Math.min(1,limit/(Math.hypot(dx,dy)||1))
+  X=w/2+dx*ratio;Y=h/2+dy*ratio;zoom=next
+  proj.translate([X,Y]).scale(r)
+  $('#scale').textContent=Number(zoom.toFixed(2))+'×'
+  $('#minus').disabled=zoom===1;$('#plus').disabled=zoom===8
+  draw()
+ }
+ c.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey||!e.deltaY||Math.hypot(e.offsetX-X,e.offsetY-Y)>r)return
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1)
+  if(zoom===1&&delta>0||zoom===8&&delta<0)return
+  e.preventDefault()
+  magnify(zoom*Math.exp(-Math.max(-180,Math.min(180,delta))*.0025),e.offsetX,e.offsetY)
+ },{passive:false})
+ $('#minus').disabled=true
+ $('#minus').onclick=()=>magnify(zoom/1.5)
+ $('#plus').onclick=()=>magnify(zoom*1.5)
+ $('#scale').onclick=()=>magnify(1)
  function turn(a,b){tip.hidden=true;lon+=a;lat=Math.max(-89,Math.min(89,lat+b));draw()}
  c.onpointerdown=e=>{if(!e.isPrimary)return;spin(false);c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,false]}
  c.onpointermove=e=>{if(!drag&&e.pointerType==='mouse'){hover(e.offsetX,e.offsetY);return}if(!drag||!e.isPrimary)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(!drag[2]&&Math.hypot(dx,dy)<5)return;turn(-dx*65/r,dy*65/r);drag=[e.clientX,e.clientY,true]}
  c.onpointerup=e=>{if(!drag||!e.isPrimary)return;if(!drag[2])mark(e.offsetX,e.offsetY);drag=null}
  c.onpointercancel=()=>drag=null
- c.onkeydown=e=>{let d={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];if(!d&&e.key!=='Enter')return;e.preventDefault();spin(false);if(d)turn(...d);else mark(X,Y)}
+ c.onkeydown=e=>{let d={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];if(!d&&e.key!=='Enter')return;e.preventDefault();spin(false);if(d)turn(...d);else mark(w/2,h/2)}
  $('#spin').onclick=()=>{tip.hidden=true;spin(!auto)};$('#undo').onclick=()=>sync({remove:true})
  resize();tick();update();sync();setInterval(()=>sync(),15000);spin(auto);addEventListener('resize',resize);setInterval(tick,15000)
 }
