@@ -5,8 +5,10 @@
 #tip{position:fixed;z-index:3;pointer-events:none;background:#17102d;max-height:40vh;overflow:auto;border:1px solid #ca94ff;padding:5px 10px;border-radius:8px;max-width:90vw;overflow-wrap:anywhere}input{width:100%;padding:10px;border:1px solid #69508c;border-radius:8px;background:#100e20;color:white;font:inherit}#publish{background:#9454ec}button:disabled{opacity:.45}aside{padding-block:8px}aside p{font-size:15px}#note{font-size:13px}nav{margin:9px 0}h2{font-size:30px;margin:3px 0}</style>
 <div id="tip" hidden></div><main><canvas tabindex="0" aria-label="Глобус. Стрелки вращают, Enter ставит флажок в центре."></canvas><aside><small>WXG　 /　 ОРБИТА</small>
 <h2>Общая планета</h2><time></time>
-<p>Вращай Землю мышью или пальцем. Нажми на глобус, чтобы поставить флажок. Нажми на него ещё раз, чтобы убрать.</p>
-<nav><button id="spin">Пауза</button><button id="undo" disabled>Убрать последний</button></nav>
+<p>Наведи курсор на флажок или коснись его, чтобы увидеть позывной. Для своей метки выбери точку на Земле.</p>
+<label>Позывной<input id="alias" maxlength="24" autocomplete="off" placeholder="Например, Echo_07"></label>
+<p id="note">Позывной и точка видны всем. Выбери условное место. Один флажок на браузер. Позывные без проверки.</p>
+<nav><button id="publish" disabled>Опубликовать</button><button id="spin">Пауза</button><button id="undo" disabled>Убрать свой</button></nav>
 <output aria-live="polite">Загрузка карты…</output>
 
 <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">Карта · Natural Earth / World Atlas ↗</a></aside></main>
@@ -132,5 +134,5 @@ async function init(){
  $('#spin').onclick=()=>{tip.hidden=true;spin(!auto)};$('#undo').onclick=()=>sync({remove:true})
  resize();tick();update();sync();setInterval(()=>sync(),15000);spin(auto);addEventListener('resize',resize);setInterval(tick,15000)
 }
-init().catch(()=>out.textContent='Карта не загрузилась. Обнови страницу или проверь доступ к jsDelivr.')
+init().catch(error=>{console.error(error);out.textContent='Не удалось запустить глобус. Обнови страницу.'})
 </script></html>
