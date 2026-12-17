@@ -6,9 +6,9 @@
 <main><canvas tabindex="0" aria-label="Глобус. Стрелки вращают, Enter ставит флажок в центре."></canvas><aside><small>WXG　 /　 ОРБИТА</small>
 <h2>Твоя планета</h2><time></time>
 <p>Вращай Землю мышью или пальцем. Нажми на глобус, чтобы поставить флажок. Нажми на него ещё раз, чтобы убрать.</p>
-<nav><button id="spin">Пауза</button><button id="night" aria-pressed="false">Показать ночь</button><button id="undo" disabled>Убрать последний</button></nav>
+<nav><button id="spin">Пауза</button><button id="undo" disabled>Убрать последний</button></nav>
 <output aria-live="polite">Загрузка карты…</output>
-<p id="note">Огни городов плавно загораются с 18 до 20 и гаснут с 6 до 8 по Москве. Это имитация. Флажки сохраняются в этом браузере.</p>
+<p id="note">Огни загораются на закате и гаснут к восходу в каждом городе. Граница дня и ночи меняется вместе с положением Солнца. Флажки сохраняются в этом браузере.</p>
 <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">Карта · Natural Earth / World Atlas ↗</a></aside></main>
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -17,14 +17,34 @@ const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),out=$('o
 async function init(){
  const map=await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')).json()
  const land=topojson.feature(map,map.objects.countries),proj=d3.geoOrthographic().clipAngle(90).precision(.5),path=d3.geoPath(proj,g)
- let w,h,r,X,Y,lon=103,lat=30,drag,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,preview=false,light=0,flags=[],last=0,frame,seed=52
+ let w,h,r,X,Y,lon=103,lat=30,drag,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,sun=[0,0],twilight=[],flags=[],last=0,frame,seed=52
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647),stars=Array.from({length:220},()=>[rnd(),rnd(),rnd()]),key='wxg.flags.v1'
  try{flags=JSON.parse(localStorage.getItem(key)||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,40)}catch{}
  const cities=[[37.6,55.75],[30,60],[49,56],[60,57],[83,55],[131.9,43],[139.7,35.7],[135.5,34.7],[127,37.5],[116.4,39.9],[121.5,31.2],[114,23],[104,31],[114,30],[118,32],[121,25],[106,29],[108,34],[117,39],[105,21],[100,14],[121,14],[106,-6],[103,1],[106,11],[77,29],[73,19],[88,22],[80,13],[77,13],[67,25],[90,24],[74,31],[55,25],[51,36],[44,33],[31,30],[29,41],[30,50],[21,52],[13,52],[2,49],[0,51],[-2,53],[5,52],[9,45],[12,42],[-4,40],[2,41],[23,38],[18,59],[16,48],[4,6],[36,-1],[28,-26],[18,-34],[151,-34],[145,-38],[115,-32],[174,-37],[-74,41],[-77,39],[-71,42],[-79,44],[-87,42],[-84,34],[-80,26],[-95,30],[-97,33],[-118,34],[-122,38],[-122,48],[-99,19],[-74,5],[-77,-12],[-46,-23],[-43,-23],[-58,-35],[-70,-33]]
- const dots=cities.flatMap(([a,b])=>Array.from({length:36},()=>{let t=rnd()*6.28,d=rnd()**2*3;return [[a+Math.cos(t)*d/Math.cos(b*Math.PI/180),b+Math.sin(t)*d],rnd()]}))
+ const dots=cities.flatMap(([a,b],i)=>Array.from({length:36},()=>{let t=rnd()*6.28,d=rnd()**2*3;return [[a+Math.cos(t)*d/Math.cos(b*Math.PI/180),b+Math.sin(t)*d],rnd(),i]}))
  function resize(){w=c.clientWidth;h=c.clientHeight;let k=Math.min(devicePixelRatio,2);c.width=w*k;c.height=h*k;g.setTransform(k,0,0,k,0,0);X=w/2;Y=h/2;r=Math.min(w,h)*.432;proj.translate([X,Y]).scale(r);draw()}
  const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
- function tick(){let s=clock.format(new Date()),[a,b]=s.split(':').map(Number),t=a+b/60;light=preview?1:Math.max(0,Math.min(1,(8-t)/2))+Math.max(0,Math.min(1,(t-18)/2));$('time').textContent=s+' МСК  /  '+(preview?'Предпросмотр ночи':light===1?'Ночь':light===0?'День':t<12?'Рассвет':'Сумерки');draw()}
+ function solarPosition(date){
+  const rad=Math.PI/180,n=date.getTime()/86400000-10957.5
+  const M=(357.529+.98560028*n)*rad,L=(280.459+.98564736*n+1.915*Math.sin(M)+.020*Math.sin(2*M))*rad
+  const e=(23.439-.00000036*n)*rad
+  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/rad
+  const angle=(ra-280.46061837-360.98564736629*n)*rad
+  return [Math.atan2(Math.sin(angle),Math.cos(angle))/rad,Math.asin(Math.sin(e)*Math.sin(L))/rad]
+ }
+ function brightness(p,s){
+  const u=Math.max(0,Math.min(1,(d3.geoDistance(p,s)*180/Math.PI-90)/6))
+  return u*u*(3-2*u)
+ }
+ let lights=[]
+ function tick(){
+  const now=new Date()
+  sun=solarPosition(now)
+  lights=cities.map(p=>brightness(p,sun))
+  twilight=Array.from({length:8},(_,i)=>d3.geoCircle().center([sun[0]+180,-sun[1]]).radius(90-i*1.35).precision(3)())
+  $('time').textContent=clock.format(now)+' МСК  /  День и ночь на Земле'
+  draw()
+ }
  function circle(x,y,size,color){g.beginPath();g.arc(x,y,size,0,7);g.fillStyle=color;g.fill()}
  function visible(p){return d3.geoDistance([lon,lat],p)<Math.PI/2}
  function draw(){
@@ -37,11 +57,11 @@ async function init(){
   const shade=g.createRadialGradient(X-r*.36,Y-r*.48,0,X,Y,r)
   shade.addColorStop(0,'rgba(161,170,255,.12)');shade.addColorStop(.8,'rgba(2,5,14,.48)');shade.addColorStop(.97,'rgba(5,6,20,.8)');shade.addColorStop(1,'#7671bd')
   g.fillStyle=shade;g.fillRect(0,0,w,h)
-  if(light>0){
-   g.globalAlpha=light*.34;g.fillStyle='#020417';g.fillRect(0,0,w,h)
-   g.globalAlpha=light*.16
-   for(const p of cities)if(visible(p))circle(...proj(p),4.5,'#ff9944')
-   for(const [p,v] of dots)if(visible(p)){g.globalAlpha=light*(.25+.75*v);circle(...proj(p),.3+v*.6,'#ffda91')}
+  g.globalAlpha=.105;g.fillStyle='#010318'
+  for(const band of twilight){g.beginPath();path(band);g.fill()}
+  cities.forEach((p,i)=>{if(lights[i]&&visible(p)){g.globalAlpha=lights[i]*.23;circle(...proj(p),5,'#ff9944')}})
+  for(const [p,v,i] of dots)if(lights[i]&&visible(p)){
+   g.globalAlpha=lights[i]*(.35+.65*v);circle(...proj(p),.38+v*.65,'#ffda91')
   }
   g.restore()
   for(const p of flags)if(visible(p)){let [x,y]=proj(p);circle(x,y,3,'#fff');g.fillStyle='#fff';g.fillRect(x-1,y-22,2,22);g.beginPath();g.moveTo(x,y-23);g.lineTo(x+17,y-18);g.lineTo(x,y-12);g.fillStyle='#e481ff';g.fill()}
@@ -63,7 +83,6 @@ async function init(){
  c.onpointercancel=()=>drag=null
  c.onkeydown=e=>{let d={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];if(!d&&e.key!=='Enter')return;e.preventDefault();spin(false);if(d)turn(...d);else mark(X,Y)}
  $('#spin').onclick=()=>spin(!auto);$('#undo').onclick=()=>{flags.pop();update(true)}
- $('#night').onclick=()=>{preview=!preview;$('#night').setAttribute('aria-pressed',preview);$('#night').textContent=preview?'Вернуть МСК':'Показать ночь';tick()}
  resize();tick();update();spin(auto);addEventListener('resize',resize);setInterval(tick,15000)
 }
 init().catch(()=>out.textContent='Карта не загрузилась. Обнови страницу или проверь доступ к jsDelivr.')
